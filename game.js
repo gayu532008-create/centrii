@@ -34,6 +34,52 @@ const turrets = [
   { x: 710, y: 520, radius: 16, angle: Math.PI, range: 260, fireCooldown: 1.4, timer: 1.0, hp: 50, maxHp: 50, active: true }
 ];
 
+let currentLevel = 1;
+const MAX_LEVELS = 3;
+
+function loadLevel(levelNum) {
+  currentLevel = levelNum;
+  player.x = 100;
+  player.y = GAME_HEIGHT / 2;
+  projectiles.length = 0;
+  particles.length = 0;
+
+  waveState.current = 1;
+  waveState.max = levelNum + 1;
+  waveState.clearTimer = 0;
+  waveState.allCleared = false;
+  spawnWave(1);
+
+  turrets.forEach((t, idx) => {
+    t.hp = t.maxHp + (levelNum - 1) * 15;
+    t.active = true;
+    t.fireCooldown = Math.max(0.8, 1.4 - (levelNum - 1) * 0.25);
+    t.timer = 0.5 + idx * 0.3;
+  });
+
+  accessCards.forEach((c) => {
+    c.collected = false;
+  });
+  doors.forEach((d) => {
+    d.locked = true;
+  });
+  terminals.forEach((t) => {
+    t.progress = 0;
+    t.hacked = false;
+  });
+
+  controlPanel.progress = 0;
+  controlPanel.disabled = false;
+
+  boss.active = levelNum === 3;
+  boss.defeated = false;
+  boss.hp = boss.maxHp;
+  boss.x = 780;
+  boss.y = 300;
+
+  triggerAlert(`LEVEL ${levelNum}: ${levelNum === 3 ? "FINAL SECTOR - BOSS DETECTED" : "SURVIVE & HACK TERMINAL"}`, 2.5);
+}
+
 const waveState = {
   current: 1,
   max: 3,
@@ -969,12 +1015,20 @@ function updateWaves(dt) {
   }
 }
 
+function updateLevelProgress() {
+  const readyForNext = waveState.allCleared && terminals.every((t) => t.hacked) && (currentLevel < 3 || (boss.defeated && controlPanel.disabled));
+  if (readyForNext && currentLevel < MAX_LEVELS) {
+    loadLevel(currentLevel + 1);
+  }
+}
+
 function update(dt) {
   updatePlayerMovement(dt);
   updateDoorsAndCards();
   updateTerminals(dt);
   updateControlPanel(dt);
   updateMission();
+  updateLevelProgress();
   updateCameras(dt);
   updateAlert(dt);
   updateObstacles(dt);
@@ -1133,7 +1187,7 @@ function drawHUD() {
   ctx.fillText(shieldText, barX + 125, barY + 34);
 
   ctx.fillStyle = "#b0bec5";
-  ctx.fillText(`WAVE: ${waveState.current}/${waveState.max}`, barX, barY + 50);
+  ctx.fillText(`LEVEL: ${currentLevel}/${MAX_LEVELS}  |  WAVE: ${waveState.current}/${waveState.max}`, barX, barY + 50);
 
   // Mission Objectives Panel (Top-Right)
   const mX = GAME_WIDTH - 245;
