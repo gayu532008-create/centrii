@@ -80,6 +80,19 @@ function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
   });
 }
 
+const alertState = {
+  active: false,
+  timer: 0,
+  flashTime: 0,
+  message: ""
+};
+
+function triggerAlert(message, duration = 3.0) {
+  alertState.active = true;
+  alertState.timer = Math.max(alertState.timer, duration);
+  alertState.message = message;
+}
+
 const cameras = [
   { x: 140, y: 32, baseAngle: Math.PI / 2, sweep: 0.7, speed: 1.2, phase: 0, range: 210, fov: 0.45, detected: false },
   { x: 820, y: 32, baseAngle: Math.PI / 2, sweep: 0.7, speed: 1.1, phase: 1.4, range: 210, fov: 0.45, detected: false }
@@ -467,6 +480,9 @@ function updateCameras(dt) {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       cam.detected = Math.abs(diff) <= cam.fov / 2;
+      if (cam.detected) {
+        triggerAlert("SECURITY CAMERA ALERT: INTRUDER DETECTED", 2.5);
+      }
     } else {
       cam.detected = false;
     }
@@ -594,9 +610,21 @@ function drawParticles() {
 
 let lastTime = 0;
 
+function updateAlert(dt) {
+  if (alertState.timer > 0) {
+    alertState.timer -= dt;
+    alertState.flashTime += dt * 8;
+    if (alertState.timer <= 0) {
+      alertState.active = false;
+      alertState.message = "";
+    }
+  }
+}
+
 function update(dt) {
   updatePlayerMovement(dt);
   updateCameras(dt);
+  updateAlert(dt);
   updateObstacles(dt);
   updateTurrets(dt);
   updateEnemies(dt);
@@ -728,6 +756,21 @@ function drawHUD() {
   ctx.font = "bold 12px Segoe UI, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`HP: ${Math.ceil(player.hp)} / ${player.maxHp}`, barX + 6, barY + 12);
+
+  // Security Alert Banner & Flashing Border
+  if (alertState.active) {
+    const pulse = 0.35 + 0.35 * Math.sin(alertState.flashTime);
+    ctx.strokeStyle = `rgba(255, 61, 0, ${pulse})`;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, GAME_WIDTH - 6, GAME_HEIGHT - 6);
+
+    ctx.fillStyle = `rgba(183, 28, 28, ${0.55 + pulse * 0.4})`;
+    ctx.fillRect(GAME_WIDTH / 2 - 210, 30, 420, 26);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(alertState.message, GAME_WIDTH / 2, 47);
+  }
 }
 
 function render() {
