@@ -82,6 +82,18 @@ const turrets = [
   { x: 710, y: 520, radius: 16, angle: Math.PI, range: 260, fireCooldown: 1.4, timer: 1.0, hp: 50, maxHp: 50, active: true }
 ];
 
+let gameState = "start"; // "start" | "playing" | "paused" | "gameover" | "victory"
+
+function resetGame() {
+  player.hp = player.maxHp;
+  player.boostCooldown = 0;
+  player.shieldCooldown = 0;
+  player.boostActive = 0;
+  player.shieldActive = 0;
+  loadLevel(1);
+  gameState = "playing";
+}
+
 let currentLevel = 1;
 const MAX_LEVELS = 3;
 
@@ -337,6 +349,12 @@ const mouse = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, down: false };
 
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
+  if (e.code === "Enter" && (gameState === "start" || gameState === "gameover" || gameState === "victory")) {
+    SoundEngine.init();
+    resetGame();
+  } else if ((e.code === "KeyP" || e.code === "Escape") && (gameState === "playing" || gameState === "paused")) {
+    gameState = gameState === "playing" ? "paused" : "playing";
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -1074,6 +1092,15 @@ function updateLevelProgress() {
 }
 
 function update(dt) {
+  if (gameState !== "playing") return;
+  if (player.hp <= 0) {
+    gameState = "gameover";
+    return;
+  }
+  if (currentLevel === MAX_LEVELS && boss.defeated && controlPanel.disabled) {
+    gameState = "victory";
+    return;
+  }
   updatePlayerMovement(dt);
   updateDoorsAndCards();
   updateTerminals(dt);
@@ -1276,6 +1303,39 @@ function drawHUD() {
   }
 }
 
+function drawOverlayScreen() {
+  if (gameState === "playing") return;
+  ctx.save();
+  ctx.fillStyle = "rgba(7, 11, 18, 0.78)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = gameState === "gameover" ? "#ff5252" : gameState === "victory" ? "#00e676" : "#00e5ff";
+  ctx.font = "bold 36px Segoe UI, sans-serif";
+  const titles = {
+    start: "ROGUE ROBOT: SURVIVAL",
+    paused: "SYSTEM PAUSED",
+    gameover: "SYSTEM FAILURE // GAME OVER",
+    victory: "MAIN CONTROL DISABLED // VICTORY"
+  };
+  ctx.fillText(titles[gameState], GAME_WIDTH / 2, GAME_HEIGHT / 2 - 30);
+
+  ctx.fillStyle = "#cfd8dc";
+  ctx.font = "16px Segoe UI, sans-serif";
+  const sub =
+    gameState === "paused"
+      ? "Press [P] or [ESC] to Resume"
+      : "Press [ENTER] to " + (gameState === "start" ? "Start Mission" : "Restart");
+  ctx.fillText(sub, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 18);
+
+  if (gameState === "start") {
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillStyle = "#90a4ae";
+    ctx.fillText("WASD/Arrows: Move  |  Mouse/Space: Shoot  |  Shift: Boost  |  Q: Shield  |  E: Hack", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 58);
+  }
+  ctx.restore();
+}
+
 function render() {
   drawEnvironment();
   drawControlRoom();
@@ -1291,6 +1351,7 @@ function render() {
   drawParticles();
   drawPlayer();
   drawHUD();
+  drawOverlayScreen();
 }
 
 function gameLoop(timestamp) {
