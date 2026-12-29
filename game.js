@@ -36,7 +36,11 @@ const player = {
   angle: 0,
   speed: 220,
   color: "#4da6ff",
-  visorColor: "#00f5ff"
+  visorColor: "#00f5ff",
+  animTime: 0,
+  isMoving: false,
+  shootAnimTimer: 0,
+  damageAnimTimer: 0
 };
 
 const keys = {};
@@ -84,7 +88,15 @@ function updatePlayerMovement(dt) {
     const len = Math.hypot(mx, my);
     mx /= len;
     my /= len;
+    player.isMoving = true;
+    player.animTime += dt * 10;
+  } else {
+    player.isMoving = false;
+    player.animTime += dt * 2.5;
   }
+
+  if (player.shootAnimTimer > 0) player.shootAnimTimer = Math.max(0, player.shootAnimTimer - dt);
+  if (player.damageAnimTimer > 0) player.damageAnimTimer = Math.max(0, player.damageAnimTimer - dt);
 
   const nextX = player.x + mx * player.speed * dt;
   let blockedX = false;
@@ -120,42 +132,57 @@ function drawPlayer() {
   ctx.translate(player.x, player.y);
   ctx.rotate(player.angle);
 
+  const walkOffset = player.isMoving ? Math.sin(player.animTime) * 3 : 0;
+  const idlePulse = 0.75 + 0.25 * Math.sin(player.animTime * 2);
+  const recoil = player.shootAnimTimer > 0 ? -3 : 0;
+
   // Subtle shadow
   ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
   ctx.beginPath();
   ctx.arc(2, 4, player.radius + 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Metallic chassis body
-  ctx.fillStyle = "#2b3d54";
-  ctx.strokeStyle = "#7ab8ff";
+  // Animated robotic feet/treads
+  ctx.fillStyle = "#16202c";
+  ctx.fillRect(-10 + walkOffset, -19, 10, 5);
+  ctx.fillRect(-10 - walkOffset, 14, 10, 5);
+
+  // Metallic chassis body (flashes red on damage)
+  ctx.fillStyle = player.damageAnimTimer > 0 ? "#8a2233" : "#2b3d54";
+  ctx.strokeStyle = player.damageAnimTimer > 0 ? "#ff5252" : "#7ab8ff";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(-16, -15, 32, 30, 8);
+  ctx.roundRect(-16 + recoil, -15, 32, 30, 8);
   ctx.fill();
   ctx.stroke();
 
   // Shoulder thrusters / armor plates
   ctx.fillStyle = "#1c2838";
-  ctx.fillRect(-14, -18, 12, 5);
-  ctx.fillRect(-14, 13, 12, 5);
+  ctx.fillRect(-14 + recoil, -18, 12, 5);
+  ctx.fillRect(-14 + recoil, 13, 12, 5);
 
   // Glowing core & visor facing +X
-  ctx.fillStyle = player.visorColor;
+  ctx.fillStyle = player.damageAnimTimer > 0 ? "#ff5252" : player.visorColor;
   ctx.shadowColor = player.visorColor;
-  ctx.shadowBlur = 10;
-  ctx.fillRect(6, -8, 9, 16);
+  ctx.shadowBlur = 10 * idlePulse;
+  ctx.fillRect(6 + recoil, -8, 9, 16);
   ctx.shadowBlur = 0;
 
   // Energy core on back
-  ctx.fillStyle = "#00e5ff";
+  ctx.fillStyle = `rgba(0, 229, 255, ${idlePulse})`;
   ctx.beginPath();
-  ctx.arc(-4, 0, 5, 0, Math.PI * 2);
+  ctx.arc(-4 + recoil, 0, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Blaster barrel
+  // Blaster barrel + muzzle flash
   ctx.fillStyle = "#90a4ae";
-  ctx.fillRect(12, 6, 12, 5);
+  ctx.fillRect(12 + recoil, 6, 12, 5);
+  if (player.shootAnimTimer > 0) {
+    ctx.fillStyle = "#00f5ff";
+    ctx.beginPath();
+    ctx.arc(26 + recoil, 8.5, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.restore();
 }
