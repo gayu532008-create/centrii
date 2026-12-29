@@ -80,6 +80,12 @@ function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
   });
 }
 
+const obstacles = [
+  { type: "barrier", x: 360, y: 200, w: 20, h: 90, baseY: 200, range: 90, speed: 1.6, phase: 0 },
+  { type: "electric", x: 540, y: 180, w: 60, h: 60, cycle: 3.0, timer: 0, active: true },
+  { type: "electric", x: 310, y: 360, w: 60, h: 60, cycle: 3.0, timer: 1.5, active: false }
+];
+
 const energyCells = [
   { x: 340, y: 80, radius: 10, heal: 25, pulse: 0 },
   { x: 620, y: 520, radius: 10, heal: 25, pulse: 1.5 }
@@ -442,6 +448,53 @@ function drawProjectiles() {
   }
 }
 
+function updateObstacles(dt) {
+  for (const ob of obstacles) {
+    if (ob.type === "barrier") {
+      ob.phase += dt * ob.speed;
+      ob.y = ob.baseY + Math.sin(ob.phase) * ob.range;
+      if (circleRectCollide(player.x, player.y, player.radius, ob)) {
+        damagePlayer(8);
+      }
+    } else if (ob.type === "electric") {
+      ob.timer = (ob.timer + dt) % ob.cycle;
+      ob.active = ob.timer < ob.cycle * 0.5;
+      if (ob.active && circleRectCollide(player.x, player.y, player.radius, ob)) {
+        damagePlayer(10);
+      }
+    }
+  }
+}
+
+function drawObstacles() {
+  for (const ob of obstacles) {
+    if (ob.type === "barrier") {
+      ctx.fillStyle = "#37474f";
+      ctx.strokeStyle = "#ff9100";
+      ctx.lineWidth = 2;
+      ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+      ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+    } else if (ob.type === "electric") {
+      ctx.save();
+      ctx.fillStyle = ob.active ? "rgba(0, 229, 255, 0.28)" : "rgba(38, 50, 56, 0.45)";
+      ctx.strokeStyle = ob.active ? "#00e5ff" : "#455a64";
+      ctx.lineWidth = 2;
+      ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+      ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+      if (ob.active) {
+        ctx.beginPath();
+        ctx.moveTo(ob.x + 8, ob.y + ob.h / 2);
+        ctx.lineTo(ob.x + ob.w / 2, ob.y + 10);
+        ctx.lineTo(ob.x + ob.w - 8, ob.y + ob.h / 2);
+        ctx.lineTo(ob.x + ob.w / 2, ob.y + ob.h - 10);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
 function updateEnergyCells(dt) {
   for (let i = energyCells.length - 1; i >= 0; i--) {
     const c = energyCells[i];
@@ -499,6 +552,7 @@ let lastTime = 0;
 
 function update(dt) {
   updatePlayerMovement(dt);
+  updateObstacles(dt);
   updateTurrets(dt);
   updateEnemies(dt);
   updateProjectiles(dt);
@@ -633,6 +687,7 @@ function drawHUD() {
 
 function render() {
   drawEnvironment();
+  drawObstacles();
   drawEnergyCells();
   drawTurrets();
   drawEnemies();
