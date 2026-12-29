@@ -34,6 +34,34 @@ const turrets = [
   { x: 710, y: 520, radius: 16, angle: Math.PI, range: 260, fireCooldown: 1.4, timer: 1.0, hp: 50, maxHp: 50, active: true }
 ];
 
+const waveState = {
+  current: 1,
+  max: 3,
+  clearTimer: 0,
+  allCleared: false
+};
+
+function spawnWave(waveNum) {
+  enemies.length = 0;
+  const count = 2 + waveNum * 2;
+  const types = ["chaser", "patrol", "shooter"];
+  const spawnPoints = [
+    { x: 780, y: 120 },
+    { x: 820, y: 300 },
+    { x: 780, y: 480 },
+    { x: 560, y: 90 },
+    { x: 560, y: 510 },
+    { x: 680, y: 240 },
+    { x: 680, y: 360 },
+    { x: 860, y: 200 }
+  ];
+  for (let i = 0; i < count; i++) {
+    const pt = spawnPoints[i % spawnPoints.length];
+    const type = types[i % types.length];
+    spawnEnemy(type, pt.x, pt.y);
+  }
+}
+
 const enemies = [];
 
 function spawnEnemy(type, x, y) {
@@ -640,6 +668,24 @@ function updateAlert(dt) {
   }
 }
 
+function updateWaves(dt) {
+  if (waveState.allCleared) return;
+  const alive = enemies.some((e) => e.hp > 0);
+  if (!alive) {
+    waveState.clearTimer += dt;
+    if (waveState.clearTimer >= 1.5) {
+      waveState.clearTimer = 0;
+      if (waveState.current < waveState.max) {
+        waveState.current += 1;
+        spawnWave(waveState.current);
+        triggerAlert(`WAVE ${waveState.current} INCOMING`, 2.0);
+      } else {
+        waveState.allCleared = true;
+      }
+    }
+  }
+}
+
 function update(dt) {
   updatePlayerMovement(dt);
   updateCameras(dt);
@@ -647,6 +693,7 @@ function update(dt) {
   updateObstacles(dt);
   updateTurrets(dt);
   updateEnemies(dt);
+  updateWaves(dt);
   updateProjectiles(dt);
   updateEnergyCells(dt);
   updateParticles(dt);
@@ -796,6 +843,9 @@ function drawHUD() {
   ctx.fillText(boostText, barX, barY + 34);
   ctx.fillStyle = player.shieldCooldown <= 0 ? "#00e676" : "#90a4ae";
   ctx.fillText(shieldText, barX + 125, barY + 34);
+
+  ctx.fillStyle = "#b0bec5";
+  ctx.fillText(`WAVE: ${waveState.current}/${waveState.max}`, barX, barY + 50);
 
   // Security Alert Banner & Flashing Border
   if (alertState.active) {
