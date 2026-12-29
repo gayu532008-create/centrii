@@ -132,7 +132,19 @@ const obstacles = [
   { type: "electric", x: 310, y: 360, w: 60, h: 60, cycle: 3.0, timer: 1.5, active: false }
 ];
 
-const accessCards = [
+const mission = {
+  objectives: [
+    { id: "waves", text: "Survive Enemy Waves", done: false },
+    { id: "card", text: "Collect Access Card", done: false },
+    { id: "hack", text: "Hack Security Terminal", done: false },
+    { id: "control", text: "Disable Main Control", done: false }
+  ]
+};
+
+function updateMission() {
+  mission.objectives[0].done = waveState.allCleared;
+  mission.objectives[1].done = accessCards.every((c) => c.collected);
+}
   { id: "key-1", x: 110, y: 90, collected: false, color: "#ffd740" }
 ];
 
@@ -758,6 +770,7 @@ function updateWaves(dt) {
 function update(dt) {
   updatePlayerMovement(dt);
   updateDoorsAndCards();
+  updateMission();
   updateCameras(dt);
   updateAlert(dt);
   updateObstacles(dt);
@@ -916,6 +929,26 @@ function drawHUD() {
 
   ctx.fillStyle = "#b0bec5";
   ctx.fillText(`WAVE: ${waveState.current}/${waveState.max}`, barX, barY + 50);
+
+  // Mission Objectives Panel (Top-Right)
+  const mX = GAME_WIDTH - 245;
+  const mY = 30;
+  ctx.fillStyle = "rgba(10, 18, 30, 0.85)";
+  ctx.fillRect(mX, mY, 215, 92);
+  ctx.strokeStyle = "#364f6b";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(mX, mY, 215, 92);
+
+  ctx.fillStyle = "#00e5ff";
+  ctx.font = "bold 11px Segoe UI, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("MISSION OBJECTIVES", mX + 10, mY + 16);
+
+  mission.objectives.forEach((obj, idx) => {
+    ctx.fillStyle = obj.done ? "#00e676" : "#cfd8dc";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.fillText(`${obj.done ? "[✓]" : "[ ]"} ${obj.text}`, mX + 10, mY + 34 + idx * 16);
+  });
 
   // Security Alert Banner & Flashing Border
   if (alertState.active) {
