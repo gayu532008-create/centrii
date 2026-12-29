@@ -39,11 +39,80 @@ const player = {
   visorColor: "#00f5ff"
 };
 
+const keys = {};
+const mouse = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, down: false };
+
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+});
+
+window.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener("mousedown", () => {
+  mouse.down = true;
+});
+
+window.addEventListener("mouseup", () => {
+  mouse.down = false;
+});
+
+function circleRectCollide(cx, cy, cr, rect) {
+  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy < cr * cr;
+}
+
+function updatePlayerMovement(dt) {
+  let mx = 0;
+  let my = 0;
+  if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
+  if (keys["KeyS"] || keys["ArrowDown"]) my += 1;
+  if (keys["KeyA"] || keys["ArrowLeft"]) mx -= 1;
+  if (keys["KeyD"] || keys["ArrowRight"]) mx += 1;
+
+  if (mx !== 0 || my !== 0) {
+    const len = Math.hypot(mx, my);
+    mx /= len;
+    my /= len;
+  }
+
+  const nextX = player.x + mx * player.speed * dt;
+  let blockedX = false;
+  for (const wall of walls) {
+    if (circleRectCollide(nextX, player.y, player.radius, wall)) {
+      blockedX = true;
+      break;
+    }
+  }
+  if (!blockedX) player.x = nextX;
+
+  const nextY = player.y + my * player.speed * dt;
+  let blockedY = false;
+  for (const wall of walls) {
+    if (circleRectCollide(player.x, nextY, player.radius, wall)) {
+      blockedY = true;
+      break;
+    }
+  }
+  if (!blockedY) player.y = nextY;
+
+  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+}
+
 let lastTime = 0;
 
 function update(dt) {
-  // Game state updates will be added in upcoming steps
-  void dt;
+  updatePlayerMovement(dt);
 }
 
 function drawPlayer() {
