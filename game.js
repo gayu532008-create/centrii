@@ -146,11 +146,15 @@ function spawnExplosion(x, y, color, count = 12) {
   fireTimer: 0,
   hp: 100,
   maxHp: 100,
-  invulnTimer: 0
+  invulnTimer: 0,
+  boostActive: 0,
+  boostCooldown: 0,
+  shieldActive: 0,
+  shieldCooldown: 0
 };
 
 function damagePlayer(amount) {
-  if (player.invulnTimer > 0 || player.hp <= 0) return;
+  if (player.invulnTimer > 0 || player.shieldActive > 0 || player.hp <= 0) return;
   player.hp = Math.max(0, player.hp - amount);
   player.damageAnimTimer = 0.2;
   player.invulnTimer = 0.45;
@@ -212,8 +216,23 @@ function updatePlayerMovement(dt) {
   if (player.shootAnimTimer > 0) player.shootAnimTimer = Math.max(0, player.shootAnimTimer - dt);
   if (player.damageAnimTimer > 0) player.damageAnimTimer = Math.max(0, player.damageAnimTimer - dt);
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  if (player.boostActive > 0) player.boostActive = Math.max(0, player.boostActive - dt);
+  if (player.boostCooldown > 0) player.boostCooldown = Math.max(0, player.boostCooldown - dt);
+  if (player.shieldActive > 0) player.shieldActive = Math.max(0, player.shieldActive - dt);
+  if (player.shieldCooldown > 0) player.shieldCooldown = Math.max(0, player.shieldCooldown - dt);
 
-  const nextX = player.x + mx * player.speed * dt;
+  if ((keys["ShiftLeft"] || keys["ShiftRight"]) && player.boostCooldown <= 0) {
+    player.boostActive = 2.5;
+    player.boostCooldown = 7.0;
+  }
+  if (keys["KeyQ"] && player.shieldCooldown <= 0) {
+    player.shieldActive = 3.0;
+    player.shieldCooldown = 10.0;
+  }
+
+  const currentSpeed = player.boostActive > 0 ? player.speed * 1.6 : player.speed;
+
+  const nextX = player.x + mx * currentSpeed * dt;
   let blockedX = false;
   for (const wall of walls) {
     if (circleRectCollide(nextX, player.y, player.radius, wall)) {
@@ -223,7 +242,7 @@ function updatePlayerMovement(dt) {
   }
   if (!blockedX) player.x = nextX;
 
-  const nextY = player.y + my * player.speed * dt;
+  const nextY = player.y + my * currentSpeed * dt;
   let blockedY = false;
   for (const wall of walls) {
     if (circleRectCollide(player.x, nextY, player.radius, wall)) {
@@ -691,6 +710,18 @@ function drawPlayer() {
   }
 
   ctx.restore();
+
+  if (player.shieldActive > 0) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.85)";
+    ctx.fillStyle = "rgba(0, 229, 255, 0.14)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius + 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawEnvironment() {
@@ -756,6 +787,15 @@ function drawHUD() {
   ctx.font = "bold 12px Segoe UI, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`HP: ${Math.ceil(player.hp)} / ${player.maxHp}`, barX + 6, barY + 12);
+
+  // Ability Cooldowns
+  const boostText = player.boostActive > 0 ? "BOOST: ACTIVE" : player.boostCooldown > 0 ? `BOOST: ${player.boostCooldown.toFixed(1)}s` : "BOOST [Shift]: READY";
+  const shieldText = player.shieldActive > 0 ? "SHIELD: ACTIVE" : player.shieldCooldown > 0 ? `SHIELD: ${player.shieldCooldown.toFixed(1)}s` : "SHIELD [Q]: READY";
+  ctx.font = "600 11px Segoe UI, sans-serif";
+  ctx.fillStyle = player.boostCooldown <= 0 ? "#00e5ff" : "#90a4ae";
+  ctx.fillText(boostText, barX, barY + 34);
+  ctx.fillStyle = player.shieldCooldown <= 0 ? "#00e676" : "#90a4ae";
+  ctx.fillText(shieldText, barX + 125, barY + 34);
 
   // Security Alert Banner & Flashing Border
   if (alertState.active) {
