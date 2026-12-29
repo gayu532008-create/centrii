@@ -1,6 +1,54 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
+const SoundEngine = {
+  ctx: null,
+  musicStarted: false,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+    if (!this.musicStarted && this.ctx) {
+      this.musicStarted = true;
+      this.startAmbience();
+    }
+  },
+  playTone(freq, duration, type = "sine", vol = 0.08) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  playLaser() {
+    this.playTone(620, 0.09, "sawtooth", 0.05);
+  },
+  playAlarm() {
+    this.playTone(880, 0.14, "square", 0.04);
+  },
+  playExplosion() {
+    this.playTone(110, 0.22, "triangle", 0.09);
+  },
+  startAmbience() {
+    if (!this.ctx) return;
+    setInterval(() => {
+      if (this.ctx && this.ctx.state === "running") {
+        this.playTone(65, 0.4, "sine", 0.02);
+      }
+    }, 1200);
+  }
+};
+
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 
@@ -165,6 +213,7 @@ function triggerAlert(message, duration = 3.0) {
   alertState.active = true;
   alertState.timer = Math.max(alertState.timer, duration);
   alertState.message = message;
+  SoundEngine.playAlarm();
 }
 
 const cameras = [
@@ -394,6 +443,8 @@ function updatePlayerMovement(dt) {
 
   if (player.fireTimer > 0) player.fireTimer -= dt;
   if ((mouse.down || keys["Space"]) && player.fireTimer <= 0) {
+    SoundEngine.init();
+    SoundEngine.playLaser();
     player.fireTimer = player.fireCooldown;
     player.shootAnimTimer = 0.1;
     spawnLaser(
