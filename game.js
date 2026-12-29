@@ -80,7 +80,24 @@ function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
   });
 }
 
-const player = {
+const particles = [];
+
+function spawnExplosion(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = 40 + Math.random() * 140;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+      size: 2 + Math.random() * 3,
+      color
+    });
+  }
+}
   x: 100,
   y: GAME_HEIGHT / 2,
   radius: 18,
@@ -91,7 +108,9 @@ const player = {
   animTime: 0,
   isMoving: false,
   shootAnimTimer: 0,
-  damageAnimTimer: 0
+  damageAnimTimer: 0,
+  fireCooldown: 0.22,
+  fireTimer: 0
 };
 
 const keys = {};
@@ -170,6 +189,21 @@ function updatePlayerMovement(dt) {
   if (!blockedY) player.y = nextY;
 
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+  if (player.fireTimer > 0) player.fireTimer -= dt;
+  if ((mouse.down || keys["Space"]) && player.fireTimer <= 0) {
+    player.fireTimer = player.fireCooldown;
+    player.shootAnimTimer = 0.1;
+    spawnLaser(
+      player.x + Math.cos(player.angle) * 24,
+      player.y + Math.sin(player.angle) * 24,
+      player.angle,
+      460,
+      true,
+      "#00f5ff",
+      20
+    );
+  }
 }
 
 function updateTurrets(dt) {
@@ -331,6 +365,35 @@ function updateProjectiles(dt) {
       }
     }
 
+    if (!remove && p.fromPlayer) {
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        if (Math.hypot(p.x - e.x, p.y - e.y) < p.radius + e.radius) {
+          e.hp -= p.damage;
+          spawnExplosion(p.x, p.y, e.color, 6);
+          if (e.hp <= 0) {
+            spawnExplosion(e.x, e.y, e.color, 18);
+          }
+          remove = true;
+          break;
+        }
+      }
+      if (!remove) {
+        for (const t of turrets) {
+          if (t.hp <= 0) continue;
+          if (Math.hypot(p.x - t.x, p.y - t.y) < p.radius + t.radius) {
+            t.hp -= p.damage;
+            spawnExplosion(p.x, p.y, "#ff7043", 6);
+            if (t.hp <= 0) {
+              spawnExplosion(t.x, t.y, "#ff7043", 18);
+            }
+            remove = true;
+            break;
+          }
+        }
+      }
+    }
+
     if (!remove && !p.fromPlayer) {
       if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
         player.damageAnimTimer = 0.18;
@@ -357,6 +420,28 @@ function drawProjectiles() {
   }
 }
 
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  for (const pt of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    ctx.restore();
+  }
+}
+
 let lastTime = 0;
 
 function update(dt) {
@@ -364,6 +449,7 @@ function update(dt) {
   updateTurrets(dt);
   updateEnemies(dt);
   updateProjectiles(dt);
+  updateParticles(dt);
 }
 
 function drawPlayer() {
@@ -473,6 +559,7 @@ function render() {
   drawTurrets();
   drawEnemies();
   drawProjectiles();
+  drawParticles();
   drawPlayer();
 }
 
