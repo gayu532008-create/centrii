@@ -145,6 +145,20 @@ const terminals = [
   { x: 480, y: 100, radius: 18, progress: 0, hacked: false }
 ];
 
+const boss = {
+  active: false,
+  defeated: false,
+  x: 780,
+  y: 300,
+  radius: 30,
+  hp: 300,
+  maxHp: 300,
+  speed: 65,
+  angle: Math.PI,
+  attackTimer: 1.5,
+  patternIndex: 0
+};
+
 const controlPanel = {
   x: 840,
   y: 300,
@@ -493,6 +507,72 @@ function drawEnemies() {
   }
 }
 
+function updateBoss(dt) {
+  if (!boss.active || boss.defeated) return;
+  const dx = player.x - boss.x;
+  const dy = player.y - boss.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  boss.angle = Math.atan2(dy, dx);
+
+  if (dist > 180) {
+    const nx = boss.x + (dx / dist) * boss.speed * dt;
+    const ny = boss.y + (dy / dist) * boss.speed * dt;
+    if (!walls.some((w) => circleRectCollide(nx, boss.y, boss.radius, w))) boss.x = nx;
+    if (!walls.some((w) => circleRectCollide(boss.x, ny, boss.radius, w))) boss.y = ny;
+  }
+
+  boss.attackTimer -= dt;
+  if (boss.attackTimer <= 0) {
+    boss.patternIndex = (boss.patternIndex + 1) % 2;
+    if (boss.patternIndex === 0) {
+      // Aimed 3-way spread
+      boss.attackTimer = 1.6;
+      for (let i = -1; i <= 1; i++) {
+        spawnLaser(boss.x, boss.y, boss.angle + i * 0.22, 320, false, "#ff1744", 15);
+      }
+    } else {
+      // Radial 8-way burst
+      boss.attackTimer = 2.0;
+      for (let i = 0; i < 8; i++) {
+        spawnLaser(boss.x, boss.y, (Math.PI * 2 * i) / 8, 260, false, "#ff9100", 12);
+      }
+    }
+  }
+}
+
+function drawBoss() {
+  if (!boss.active || boss.defeated) return;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.rotate(boss.angle);
+
+  ctx.fillStyle = "#1c1f2b";
+  ctx.strokeStyle = "#ff1744";
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff1744";
+  ctx.fillRect(10, -10, 14, 20);
+  ctx.restore();
+
+  // Boss Health Bar at bottom center
+  const bw = 340;
+  const bh = 14;
+  const bx = GAME_WIDTH / 2 - bw / 2;
+  const by = GAME_HEIGHT - 46;
+  ctx.fillStyle = "rgba(10, 18, 30, 0.85)";
+  ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+  ctx.fillStyle = "#ff1744";
+  ctx.fillRect(bx, by, bw * (boss.hp / boss.maxHp), bh);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 11px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`OMEGA GUARDIAN BOSS: ${Math.ceil(boss.hp)} / ${boss.maxHp}`, GAME_WIDTH / 2, by + 11);
+}
+
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
@@ -533,6 +613,19 @@ function updateProjectiles(dt) {
             remove = true;
             break;
           }
+        }
+      }
+      if (!remove && boss.active && !boss.defeated) {
+        if (Math.hypot(p.x - boss.x, p.y - boss.y) < p.radius + boss.radius) {
+          boss.hp = Math.max(0, boss.hp - p.damage);
+          spawnExplosion(p.x, p.y, "#ff1744", 6);
+          if (boss.hp <= 0) {
+            boss.defeated = true;
+            boss.active = false;
+            spawnExplosion(boss.x, boss.y, "#ff1744", 35);
+            triggerAlert("OMEGA GUARDIAN DESTROYED", 3.0);
+          }
+          remove = true;
         }
       }
     }
@@ -887,6 +980,7 @@ function update(dt) {
   updateObstacles(dt);
   updateTurrets(dt);
   updateEnemies(dt);
+  updateBoss(dt);
   updateWaves(dt);
   updateProjectiles(dt);
   updateEnergyCells(dt);
@@ -1087,6 +1181,7 @@ function render() {
   drawEnergyCells();
   drawTurrets();
   drawEnemies();
+  drawBoss();
   drawProjectiles();
   drawParticles();
   drawPlayer();
