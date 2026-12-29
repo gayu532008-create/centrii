@@ -29,6 +29,11 @@ const glowPanels = [
   { x: 665, y: 462, w: 90, h: 6, color: "#ff9100" }
 ];
 
+const turrets = [
+  { x: 250, y: 80, radius: 16, angle: 0, range: 260, fireCooldown: 1.4, timer: 0.6, hp: 50, maxHp: 50, active: true },
+  { x: 710, y: 520, radius: 16, angle: Math.PI, range: 260, fireCooldown: 1.4, timer: 1.0, hp: 50, maxHp: 50, active: true }
+];
+
 const player = {
   x: 100,
   y: GAME_HEIGHT / 2,
@@ -121,10 +126,55 @@ function updatePlayerMovement(dt) {
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 }
 
+function updateTurrets(dt) {
+  for (const t of turrets) {
+    if (!t.active || t.hp <= 0) continue;
+    const dist = Math.hypot(player.x - t.x, player.y - t.y);
+    if (dist <= t.range) {
+      t.angle = Math.atan2(player.y - t.y, player.x - t.x);
+      t.timer -= dt;
+      if (t.timer <= 0) {
+        t.timer = t.fireCooldown;
+      }
+    } else {
+      t.angle += dt * 0.7;
+    }
+  }
+}
+
+function drawTurrets() {
+  for (const t of turrets) {
+    if (t.hp <= 0) continue;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+
+    // Base mount
+    ctx.fillStyle = "#263238";
+    ctx.strokeStyle = t.active ? "#ff7043" : "#546e7a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating barrel
+    ctx.rotate(t.angle);
+    ctx.fillStyle = "#b0bec5";
+    ctx.fillRect(0, -4, 22, 8);
+    ctx.fillStyle = t.active ? "#ff3d00" : "#607d8b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 let lastTime = 0;
 
 function update(dt) {
   updatePlayerMovement(dt);
+  updateTurrets(dt);
 }
 
 function drawPlayer() {
@@ -231,6 +281,7 @@ function drawEnvironment() {
 
 function render() {
   drawEnvironment();
+  drawTurrets();
   drawPlayer();
 }
 
