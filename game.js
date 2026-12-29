@@ -80,6 +80,15 @@ function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
   });
 }
 
+const energyCells = [
+  { x: 340, y: 80, radius: 10, heal: 25, pulse: 0 },
+  { x: 620, y: 520, radius: 10, heal: 25, pulse: 1.5 }
+];
+
+function spawnEnergyCell(x, y, heal = 20) {
+  energyCells.push({ x, y, radius: 10, heal, pulse: 0 });
+}
+
 const particles = [];
 
 function spawnExplosion(x, y, color, count = 12) {
@@ -385,6 +394,7 @@ function updateProjectiles(dt) {
           spawnExplosion(p.x, p.y, e.color, 6);
           if (e.hp <= 0) {
             spawnExplosion(e.x, e.y, e.color, 18);
+            if (Math.random() < 0.45) spawnEnergyCell(e.x, e.y, 20);
           }
           remove = true;
           break;
@@ -432,6 +442,37 @@ function drawProjectiles() {
   }
 }
 
+function updateEnergyCells(dt) {
+  for (let i = energyCells.length - 1; i >= 0; i--) {
+    const c = energyCells[i];
+    c.pulse += dt * 4;
+    if (Math.hypot(player.x - c.x, player.y - c.y) < player.radius + c.radius) {
+      if (player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + c.heal);
+        spawnExplosion(c.x, c.y, "#00e676", 8);
+        energyCells.splice(i, 1);
+      }
+    }
+  }
+}
+
+function drawEnergyCells() {
+  for (const c of energyCells) {
+    const glow = 6 + Math.sin(c.pulse) * 3;
+    ctx.save();
+    ctx.fillStyle = "#00e676";
+    ctx.shadowColor = "#00e676";
+    ctx.shadowBlur = glow;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(c.x - 2, c.y - 5, 4, 10);
+    ctx.fillRect(c.x - 5, c.y - 2, 10, 4);
+    ctx.restore();
+  }
+}
+
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
@@ -461,6 +502,7 @@ function update(dt) {
   updateTurrets(dt);
   updateEnemies(dt);
   updateProjectiles(dt);
+  updateEnergyCells(dt);
   updateParticles(dt);
 }
 
@@ -591,6 +633,7 @@ function drawHUD() {
 
 function render() {
   drawEnvironment();
+  drawEnergyCells();
   drawTurrets();
   drawEnemies();
   drawProjectiles();
