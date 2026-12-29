@@ -132,6 +132,14 @@ const obstacles = [
   { type: "electric", x: 310, y: 360, w: 60, h: 60, cycle: 3.0, timer: 1.5, active: false }
 ];
 
+const accessCards = [
+  { id: "key-1", x: 110, y: 90, collected: false, color: "#ffd740" }
+];
+
+const doors = [
+  { id: "door-1", x: 896, y: 250, w: 40, h: 100, locked: true, requiredKey: "key-1" }
+];
+
 const energyCells = [
   { x: 340, y: 80, radius: 10, heal: 25, pulse: 0 },
   { x: 620, y: 520, radius: 10, heal: 25, pulse: 1.5 }
@@ -268,6 +276,14 @@ function updatePlayerMovement(dt) {
       break;
     }
   }
+  if (!blockedX) {
+    for (const door of doors) {
+      if (door.locked && circleRectCollide(nextX, player.y, player.radius, door)) {
+        blockedX = true;
+        break;
+      }
+    }
+  }
   if (!blockedX) player.x = nextX;
 
   const nextY = player.y + my * currentSpeed * dt;
@@ -276,6 +292,14 @@ function updatePlayerMovement(dt) {
     if (circleRectCollide(player.x, nextY, player.radius, wall)) {
       blockedY = true;
       break;
+    }
+  }
+  if (!blockedY) {
+    for (const door of doors) {
+      if (door.locked && circleRectCollide(player.x, nextY, player.radius, door)) {
+        blockedY = true;
+        break;
+      }
     }
   }
   if (!blockedY) player.y = nextY;
@@ -602,6 +626,51 @@ function drawObstacles() {
   }
 }
 
+function updateDoorsAndCards() {
+  for (const card of accessCards) {
+    if (!card.collected && Math.hypot(player.x - card.x, player.y - card.y) < player.radius + 12) {
+      card.collected = true;
+      spawnExplosion(card.x, card.y, card.color, 10);
+      for (const door of doors) {
+        if (door.requiredKey === card.id) {
+          door.locked = false;
+        }
+      }
+    }
+  }
+}
+
+function drawDoorsAndCards() {
+  for (const card of accessCards) {
+    if (card.collected) continue;
+    ctx.save();
+    ctx.fillStyle = card.color;
+    ctx.shadowColor = card.color;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(card.x - 10, card.y - 7, 20, 14);
+    ctx.fillStyle = "#1c2838";
+    ctx.fillRect(card.x - 6, card.y - 3, 6, 4);
+    ctx.restore();
+  }
+
+  for (const door of doors) {
+    ctx.save();
+    if (door.locked) {
+      ctx.fillStyle = "#b71c1c";
+      ctx.strokeStyle = "#ff5252";
+      ctx.lineWidth = 2;
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+    } else {
+      ctx.fillStyle = "rgba(0, 230, 118, 0.2)";
+      ctx.strokeStyle = "#00e676";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+    }
+    ctx.restore();
+  }
+}
+
 function updateEnergyCells(dt) {
   for (let i = energyCells.length - 1; i >= 0; i--) {
     const c = energyCells[i];
@@ -688,6 +757,7 @@ function updateWaves(dt) {
 
 function update(dt) {
   updatePlayerMovement(dt);
+  updateDoorsAndCards();
   updateCameras(dt);
   updateAlert(dt);
   updateObstacles(dt);
@@ -865,6 +935,7 @@ function drawHUD() {
 
 function render() {
   drawEnvironment();
+  drawDoorsAndCards();
   drawCameras();
   drawObstacles();
   drawEnergyCells();
