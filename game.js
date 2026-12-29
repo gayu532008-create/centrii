@@ -141,9 +141,14 @@ const mission = {
   ]
 };
 
+const terminals = [
+  { x: 480, y: 100, radius: 18, progress: 0, hacked: false }
+];
+
 function updateMission() {
   mission.objectives[0].done = waveState.allCleared;
   mission.objectives[1].done = accessCards.every((c) => c.collected);
+  mission.objectives[2].done = terminals.every((t) => t.hacked);
 }
   { id: "key-1", x: 110, y: 90, collected: false, color: "#ffd740" }
 ];
@@ -638,6 +643,49 @@ function drawObstacles() {
   }
 }
 
+function updateTerminals(dt) {
+  for (const term of terminals) {
+    if (term.hacked) continue;
+    const dist = Math.hypot(player.x - term.x, player.y - term.y);
+    if (dist < player.radius + term.radius + 14 && keys["KeyE"]) {
+      term.progress = Math.min(1, term.progress + dt * 0.55);
+      if (term.progress >= 1) {
+        term.hacked = true;
+        for (const t of turrets) t.active = false;
+        for (const c of cameras) c.detected = false;
+        spawnExplosion(term.x, term.y, "#00e5ff", 14);
+        triggerAlert("AUTOMATED DEFENCES DISABLED", 2.5);
+      }
+    }
+  }
+}
+
+function drawTerminals() {
+  for (const term of terminals) {
+    ctx.save();
+    ctx.fillStyle = term.hacked ? "#00e676" : "#263238";
+    ctx.strokeStyle = term.hacked ? "#00e676" : "#00e5ff";
+    ctx.lineWidth = 2;
+    ctx.fillRect(term.x - 14, term.y - 12, 28, 24);
+    ctx.strokeRect(term.x - 14, term.y - 12, 28, 24);
+
+    if (!term.hacked && Math.hypot(player.x - term.x, player.y - term.y) < 55) {
+      ctx.fillStyle = "#00e5ff";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("HOLD [E] TO HACK", term.x, term.y - 22);
+    }
+
+    if (!term.hacked && term.progress > 0) {
+      ctx.fillStyle = "#102027";
+      ctx.fillRect(term.x - 20, term.y + 18, 40, 6);
+      ctx.fillStyle = "#00e5ff";
+      ctx.fillRect(term.x - 20, term.y + 18, 40 * term.progress, 6);
+    }
+    ctx.restore();
+  }
+}
+
 function updateDoorsAndCards() {
   for (const card of accessCards) {
     if (!card.collected && Math.hypot(player.x - card.x, player.y - card.y) < player.radius + 12) {
@@ -770,6 +818,7 @@ function updateWaves(dt) {
 function update(dt) {
   updatePlayerMovement(dt);
   updateDoorsAndCards();
+  updateTerminals(dt);
   updateMission();
   updateCameras(dt);
   updateAlert(dt);
@@ -969,6 +1018,7 @@ function drawHUD() {
 function render() {
   drawEnvironment();
   drawDoorsAndCards();
+  drawTerminals();
   drawCameras();
   drawObstacles();
   drawEnergyCells();
