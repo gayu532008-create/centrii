@@ -34,6 +34,37 @@ const turrets = [
   { x: 710, y: 520, radius: 16, angle: Math.PI, range: 260, fireCooldown: 1.4, timer: 1.0, hp: 50, maxHp: 50, active: true }
 ];
 
+const enemies = [];
+
+function spawnEnemy(type, x, y) {
+  const configs = {
+    chaser: { radius: 15, speed: 120, hp: 35, color: "#ff5252", fireCooldown: 999 },
+    patrol: { radius: 16, speed: 85, hp: 45, color: "#ffab40", fireCooldown: 1.8 },
+    shooter: { radius: 17, speed: 75, hp: 50, color: "#e040fb", fireCooldown: 1.3 }
+  };
+  const cfg = configs[type] || configs.chaser;
+  enemies.push({
+    type,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    radius: cfg.radius,
+    speed: cfg.speed,
+    hp: cfg.hp,
+    maxHp: cfg.hp,
+    color: cfg.color,
+    angle: 0,
+    fireCooldown: cfg.fireCooldown,
+    timer: Math.random() * 1.2,
+    patrolDir: 1
+  });
+}
+
+spawnEnemy("chaser", 780, 180);
+spawnEnemy("patrol", 560, 300);
+spawnEnemy("shooter", 820, 420);
+
 const player = {
   x: 100,
   y: GAME_HEIGHT / 2,
@@ -170,11 +201,88 @@ function drawTurrets() {
   }
 }
 
+function updateEnemies(dt) {
+  for (const e of enemies) {
+    if (e.hp <= 0) continue;
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    e.angle = Math.atan2(dy, dx);
+
+    let mx = 0;
+    let my = 0;
+    if (e.type === "chaser") {
+      mx = dx / dist;
+      my = dy / dist;
+    } else if (e.type === "patrol") {
+      my = e.patrolDir;
+    } else if (e.type === "shooter") {
+      if (dist > 260) {
+        mx = dx / dist;
+        my = dy / dist;
+      } else if (dist < 170) {
+        mx = -dx / dist;
+        my = -dy / dist;
+      }
+    }
+
+    const nextX = e.x + mx * e.speed * dt;
+    let hitX = false;
+    for (const w of walls) {
+      if (circleRectCollide(nextX, e.y, e.radius, w)) {
+        hitX = true;
+        break;
+      }
+    }
+    if (!hitX) e.x = nextX;
+
+    const nextY = e.y + my * e.speed * dt;
+    let hitY = false;
+    for (const w of walls) {
+      if (circleRectCollide(e.x, nextY, e.radius, w)) {
+        hitY = true;
+        break;
+      }
+    }
+    if (!hitY) {
+      e.y = nextY;
+    } else if (e.type === "patrol") {
+      e.patrolDir *= -1;
+    }
+  }
+}
+
+function drawEnemies() {
+  for (const e of enemies) {
+    if (e.hp <= 0) continue;
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.angle);
+
+    ctx.fillStyle = "#262b38";
+    ctx.strokeStyle = e.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing sensor eye
+    ctx.fillStyle = e.color;
+    ctx.beginPath();
+    ctx.arc(6, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 let lastTime = 0;
 
 function update(dt) {
   updatePlayerMovement(dt);
   updateTurrets(dt);
+  updateEnemies(dt);
 }
 
 function drawPlayer() {
@@ -282,6 +390,7 @@ function drawEnvironment() {
 function render() {
   drawEnvironment();
   drawTurrets();
+  drawEnemies();
   drawPlayer();
 }
 
