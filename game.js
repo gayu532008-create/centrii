@@ -65,6 +65,21 @@ spawnEnemy("chaser", 780, 180);
 spawnEnemy("patrol", 560, 300);
 spawnEnemy("shooter", 820, 420);
 
+const projectiles = [];
+
+function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
+  projectiles.push({
+    x,
+    y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    radius: 4,
+    fromPlayer,
+    color,
+    damage
+  });
+}
+
 const player = {
   x: 100,
   y: GAME_HEIGHT / 2,
@@ -166,6 +181,15 @@ function updateTurrets(dt) {
       t.timer -= dt;
       if (t.timer <= 0) {
         t.timer = t.fireCooldown;
+        spawnLaser(
+          t.x + Math.cos(t.angle) * 20,
+          t.y + Math.sin(t.angle) * 20,
+          t.angle,
+          340,
+          false,
+          "#ff5252",
+          12
+        );
       }
     } else {
       t.angle += dt * 0.7;
@@ -249,6 +273,22 @@ function updateEnemies(dt) {
     } else if (e.type === "patrol") {
       e.patrolDir *= -1;
     }
+
+    if (e.type === "shooter" || e.type === "patrol") {
+      e.timer -= dt;
+      if (e.timer <= 0 && dist < 340) {
+        e.timer = e.fireCooldown;
+        spawnLaser(
+          e.x + Math.cos(e.angle) * 18,
+          e.y + Math.sin(e.angle) * 18,
+          e.angle,
+          300,
+          false,
+          e.color,
+          10
+        );
+      }
+    }
   }
 }
 
@@ -277,12 +317,53 @@ function drawEnemies() {
   }
 }
 
+function updateProjectiles(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    let remove = false;
+    for (const w of walls) {
+      if (circleRectCollide(p.x, p.y, p.radius, w)) {
+        remove = true;
+        break;
+      }
+    }
+
+    if (!remove && !p.fromPlayer) {
+      if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
+        player.damageAnimTimer = 0.18;
+        remove = true;
+      }
+    }
+
+    if (remove) {
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+function drawProjectiles() {
+  for (const p of projectiles) {
+    ctx.save();
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 let lastTime = 0;
 
 function update(dt) {
   updatePlayerMovement(dt);
   updateTurrets(dt);
   updateEnemies(dt);
+  updateProjectiles(dt);
 }
 
 function drawPlayer() {
@@ -391,6 +472,7 @@ function render() {
   drawEnvironment();
   drawTurrets();
   drawEnemies();
+  drawProjectiles();
   drawPlayer();
 }
 
