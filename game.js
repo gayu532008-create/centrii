@@ -4,6 +4,16 @@ const ctx = canvas.getContext("2d");
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 
+const player = {
+  x: GAME_WIDTH / 2,
+  y: GAME_HEIGHT / 2,
+  radius: 18,
+  angle: 0,
+  speed: 220,
+  color: "#4da6ff",
+  visorColor: "#00f5ff"
+};
+
 let lastTime = 0;
 
 function update(dt) {
@@ -11,14 +21,56 @@ function update(dt) {
   void dt;
 }
 
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+
+  // Subtle shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.arc(2, 4, player.radius + 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Metallic chassis body
+  ctx.fillStyle = "#2b3d54";
+  ctx.strokeStyle = "#7ab8ff";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(-16, -15, 32, 30, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  // Shoulder thrusters / armor plates
+  ctx.fillStyle = "#1c2838";
+  ctx.fillRect(-14, -18, 12, 5);
+  ctx.fillRect(-14, 13, 12, 5);
+
+  // Glowing core & visor facing +X
+  ctx.fillStyle = player.visorColor;
+  ctx.shadowColor = player.visorColor;
+  ctx.shadowBlur = 10;
+  ctx.fillRect(6, -8, 9, 16);
+  ctx.shadowBlur = 0;
+
+  // Energy core on back
+  ctx.fillStyle = "#00e5ff";
+  ctx.beginPath();
+  ctx.arc(-4, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Blaster barrel
+  ctx.fillStyle = "#90a4ae";
+  ctx.fillRect(12, 6, 12, 5);
+
+  ctx.restore();
+}
+
 function render() {
   ctx.fillStyle = "#0c1320";
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  ctx.fillStyle = "#00e5ff";
-  ctx.font = "600 20px Segoe UI, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("ROGUE ROBOT // SYSTEM INITIALIZED", GAME_WIDTH / 2, GAME_HEIGHT / 2);
+  drawPlayer();
 }
 
 function gameLoop(timestamp) {
