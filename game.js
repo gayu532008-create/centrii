@@ -80,6 +80,11 @@ function spawnLaser(x, y, angle, speed, fromPlayer, color, damage = 15) {
   });
 }
 
+const cameras = [
+  { x: 140, y: 32, baseAngle: Math.PI / 2, sweep: 0.7, speed: 1.2, phase: 0, range: 210, fov: 0.45, detected: false },
+  { x: 820, y: 32, baseAngle: Math.PI / 2, sweep: 0.7, speed: 1.1, phase: 1.4, range: 210, fov: 0.45, detected: false }
+];
+
 const obstacles = [
   { type: "barrier", x: 360, y: 200, w: 20, h: 90, baseY: 200, range: 90, speed: 1.6, phase: 0 },
   { type: "electric", x: 540, y: 180, w: 60, h: 60, cycle: 3.0, timer: 0, active: true },
@@ -448,6 +453,45 @@ function drawProjectiles() {
   }
 }
 
+function updateCameras(dt) {
+  for (const cam of cameras) {
+    cam.phase += dt * cam.speed;
+    const angle = cam.baseAngle + Math.sin(cam.phase) * cam.sweep;
+    cam.currentAngle = angle;
+
+    const dx = player.x - cam.x;
+    const dy = player.y - cam.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= cam.range) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      cam.detected = Math.abs(diff) <= cam.fov / 2;
+    } else {
+      cam.detected = false;
+    }
+  }
+}
+
+function drawCameras() {
+  for (const cam of cameras) {
+    const angle = cam.currentAngle ?? cam.baseAngle;
+    ctx.save();
+    ctx.fillStyle = cam.detected ? "rgba(255, 61, 0, 0.25)" : "rgba(0, 229, 255, 0.12)";
+    ctx.beginPath();
+    ctx.moveTo(cam.x, cam.y);
+    ctx.arc(cam.x, cam.y, cam.range, angle - cam.fov / 2, angle + cam.fov / 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = cam.detected ? "#ff3d00" : "#90a4ae";
+    ctx.beginPath();
+    ctx.arc(cam.x, cam.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function updateObstacles(dt) {
   for (const ob of obstacles) {
     if (ob.type === "barrier") {
@@ -552,6 +596,7 @@ let lastTime = 0;
 
 function update(dt) {
   updatePlayerMovement(dt);
+  updateCameras(dt);
   updateObstacles(dt);
   updateTurrets(dt);
   updateEnemies(dt);
@@ -687,6 +732,7 @@ function drawHUD() {
 
 function render() {
   drawEnvironment();
+  drawCameras();
   drawObstacles();
   drawEnergyCells();
   drawTurrets();
