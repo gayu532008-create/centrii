@@ -110,8 +110,19 @@ function spawnExplosion(x, y, color, count = 12) {
   shootAnimTimer: 0,
   damageAnimTimer: 0,
   fireCooldown: 0.22,
-  fireTimer: 0
+  fireTimer: 0,
+  hp: 100,
+  maxHp: 100,
+  invulnTimer: 0
 };
+
+function damagePlayer(amount) {
+  if (player.invulnTimer > 0 || player.hp <= 0) return;
+  player.hp = Math.max(0, player.hp - amount);
+  player.damageAnimTimer = 0.2;
+  player.invulnTimer = 0.45;
+  spawnExplosion(player.x, player.y, "#ff5252", 8);
+}
 
 const keys = {};
 const mouse = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, down: false };
@@ -167,6 +178,7 @@ function updatePlayerMovement(dt) {
 
   if (player.shootAnimTimer > 0) player.shootAnimTimer = Math.max(0, player.shootAnimTimer - dt);
   if (player.damageAnimTimer > 0) player.damageAnimTimer = Math.max(0, player.damageAnimTimer - dt);
+  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
 
   const nextX = player.x + mx * player.speed * dt;
   let blockedX = false;
@@ -396,7 +408,7 @@ function updateProjectiles(dt) {
 
     if (!remove && !p.fromPlayer) {
       if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
-        player.damageAnimTimer = 0.18;
+        damagePlayer(p.damage);
         remove = true;
       }
     }
@@ -554,6 +566,29 @@ function drawEnvironment() {
   }
 }
 
+function drawHUD() {
+  // Health Bar
+  const barX = 36;
+  const barY = 34;
+  const barW = 190;
+  const barH = 16;
+  const ratio = player.hp / player.maxHp;
+
+  ctx.fillStyle = "rgba(10, 18, 30, 0.85)";
+  ctx.fillRect(barX - 4, barY - 4, barW + 8, barH + 8);
+  ctx.strokeStyle = "#364f6b";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(barX - 4, barY - 4, barW + 8, barH + 8);
+
+  ctx.fillStyle = ratio > 0.5 ? "#00e676" : ratio > 0.25 ? "#ffab40" : "#ff5252";
+  ctx.fillRect(barX, barY, barW * ratio, barH);
+
+  ctx.fillStyle = "#e3f2fd";
+  ctx.font = "bold 12px Segoe UI, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`HP: ${Math.ceil(player.hp)} / ${player.maxHp}`, barX + 6, barY + 12);
+}
+
 function render() {
   drawEnvironment();
   drawTurrets();
@@ -561,6 +596,7 @@ function render() {
   drawProjectiles();
   drawParticles();
   drawPlayer();
+  drawHUD();
 }
 
 function gameLoop(timestamp) {
