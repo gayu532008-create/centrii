@@ -145,10 +145,19 @@ const terminals = [
   { x: 480, y: 100, radius: 18, progress: 0, hacked: false }
 ];
 
+const controlPanel = {
+  x: 840,
+  y: 300,
+  radius: 22,
+  progress: 0,
+  disabled: false
+};
+
 function updateMission() {
   mission.objectives[0].done = waveState.allCleared;
   mission.objectives[1].done = accessCards.every((c) => c.collected);
   mission.objectives[2].done = terminals.every((t) => t.hacked);
+  mission.objectives[3].done = controlPanel.disabled;
 }
   { id: "key-1", x: 110, y: 90, collected: false, color: "#ffd740" }
 ];
@@ -643,6 +652,58 @@ function drawObstacles() {
   }
 }
 
+function updateControlPanel(dt) {
+  if (controlPanel.disabled) return;
+  const dist = Math.hypot(player.x - controlPanel.x, player.y - controlPanel.y);
+  if (dist < player.radius + controlPanel.radius + 16 && keys["KeyE"]) {
+    controlPanel.progress = Math.min(1, controlPanel.progress + dt * 0.45);
+    if (controlPanel.progress >= 1) {
+      controlPanel.disabled = true;
+      spawnExplosion(controlPanel.x, controlPanel.y, "#00e676", 24);
+      triggerAlert("MAIN CONTROL SYSTEM SHUTDOWN COMPLETE", 4.0);
+    }
+  }
+}
+
+function drawControlRoom() {
+  // Control room floor highlight
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 229, 255, 0.05)";
+  ctx.fillRect(760, 210, 176, 180);
+  ctx.strokeStyle = "rgba(0, 229, 255, 0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(760, 210, 176, 180);
+
+  // Main Defence Control Panel
+  ctx.fillStyle = controlPanel.disabled ? "#1b5e20" : "#263238";
+  ctx.strokeStyle = controlPanel.disabled ? "#00e676" : "#ff9100";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(controlPanel.x, controlPanel.y, controlPanel.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = controlPanel.disabled ? "#00e676" : "#ff9100";
+  ctx.beginPath();
+  ctx.arc(controlPanel.x, controlPanel.y, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (!controlPanel.disabled && Math.hypot(player.x - controlPanel.x, player.y - controlPanel.y) < 65) {
+    ctx.fillStyle = "#ff9100";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("HOLD [E] TO SHUTDOWN", controlPanel.x, controlPanel.y - 30);
+  }
+
+  if (!controlPanel.disabled && controlPanel.progress > 0) {
+    ctx.fillStyle = "#102027";
+    ctx.fillRect(controlPanel.x - 26, controlPanel.y + 28, 52, 6);
+    ctx.fillStyle = "#00e676";
+    ctx.fillRect(controlPanel.x - 26, controlPanel.y + 28, 52 * controlPanel.progress, 6);
+  }
+  ctx.restore();
+}
+
 function updateTerminals(dt) {
   for (const term of terminals) {
     if (term.hacked) continue;
@@ -819,6 +880,7 @@ function update(dt) {
   updatePlayerMovement(dt);
   updateDoorsAndCards();
   updateTerminals(dt);
+  updateControlPanel(dt);
   updateMission();
   updateCameras(dt);
   updateAlert(dt);
@@ -1017,6 +1079,7 @@ function drawHUD() {
 
 function render() {
   drawEnvironment();
+  drawControlRoom();
   drawDoorsAndCards();
   drawTerminals();
   drawCameras();
